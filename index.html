@@ -48,6 +48,8 @@ form{background:var(--field);color:var(--ink);border-radius:16px;padding:16px;di
 form label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
 form .full{grid-column:1/-1}
 input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink);width:100%}
+form label.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:36px;cursor:pointer}
+form label.chk input{width:22px;min-height:22px;height:22px;margin:0;accent-color:var(--g)}
 #hint{grid-column:1/-1;font-size:14px;min-height:22px;display:flex;align-items:center;gap:8px;color:var(--mut)}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
 .go{background:var(--g);color:#fff}
@@ -87,6 +89,7 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
      <label>Data<input id="data" type="date"></label>
      <label>Pagamento<select id="pag"><option>Pix</option><option>Crédito</option><option>Débito</option><option>Dinheiro</option><option>Boleto</option></select></label>
      <label>Categoria<select id="cat"></select></label>
+     <label class="full chk"><input id="pend" type="checkbox"> Ainda vou pagar (conta pendente)</label>
      <div id="hint"></div>
      <button class="go" id="ok" type="submit">Adicionar gasto</button>
      <button class="ghost" id="cancel" type="button" hidden>Cancelar edição</button>
@@ -164,6 +167,8 @@ td select{min-height:36px;padding:0 6px;font-size:14px}
 .ic{background:transparent;color:var(--mut);padding:0 10px;min-height:36px}
 .ic:hover{color:var(--ink)}
 .tag{font-size:12px;color:var(--mut);margin-left:6px}
+.pend{font-size:12px;font-weight:600;margin-left:6px;min-height:28px;padding:0 10px;border-radius:99px;background:#fff1d6;color:#8a5a00;vertical-align:middle}
+.pend:hover{filter:brightness(.96)}
 .empty{padding:28px;text-align:center;color:var(--mut);background:var(--card);border-radius:14px}
 .empty button{margin-top:12px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;align-items:center;gap:12px;z-index:9;max-width:calc(100% - 24px)}
@@ -184,7 +189,7 @@ footer{padding:26px 0 calc(40px + env(safe-area-inset-bottom));font-size:14px;co
   <div id="list"></div>
  </div>
 </section>
-<footer><div class="w"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="ghost" id="bkx">Exportar backup</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;cursor:pointer">Importar backup<input id="bki" type="file" accept=".json,application/json" hidden></label></div>Seus dados ficam guardados só neste iPhone. Faça um backup de vez em quando. A classificação usa palavras-chave (Uber, iFood, farmácia, faculdade…) e aprende: quando você troca a categoria de um gasto, as palavras dele passam a indicar a nova categoria.</div></footer>
+<footer><div class="w"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="ghost" id="bkx">Exportar backup</button><button class="ghost" id="bkc">Exportar CSV (tudo)</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;cursor:pointer">Importar backup ou CSV<input id="bki" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden></label></div>Seus dados ficam guardados só neste iPhone. Faça um backup de vez em quando. O importador aceita o backup .json do app e planilhas CSV (separadas por ; ou ,) com colunas como data, descrição, valor, pagamento, categoria e status — gastos repetidos não são duplicados. A classificação usa palavras-chave (Uber, iFood, farmácia, faculdade…) e aprende: quando você troca a categoria de um gasto, as palavras dele passam a indicar a nova categoria.</div></footer>
 <div id="toast" role="status"><span id="tt"></span><button id="tu" hidden>Desfazer</button></div>
 
 <script>
@@ -195,7 +200,7 @@ const CATS=[
  {id:'merc',n:'Mercado',c:'#c49a14',k:['mercado','supermercado','hortifruti','acougue','feira','atacadao','assai','carrefour','pao de acucar','guanabara','prezunic','mundial','zona sul','extra','compras do mes','sacolao','mercearia','hiper']},
  {id:'trans',n:'Transporte',c:'#2a7fd4',k:['uber','99','99pop','taxi','onibus','metro','brt','vlt','barca','barcas','trem','supervia','gasolina','combustivel','etanol','alcool','posto','estacionamento','pedagio','riocard','bilhete unico','passagem','shell','ipiranga','oficina','mecanico','ipva','lavagem','cabify','indriver','bicicleta','patinete']},
  {id:'mor',n:'Moradia',c:'#7a5cc4',k:['aluguel','condominio','iptu','reforma','moveis','movel','faxina','diarista','manutencao','encanador','eletricista','seguro residencial']},
- {id:'cont',n:'Contas e serviços',c:'#00897b',k:['luz','energia','light','enel','agua','cedae','aguas do rio','gas','naturgy','internet','telefone','celular','vivo','claro','tim','oi','recarga','conta de','fatura','tarifa','banco','anuidade','cartorio','correios']},
+ {id:'cont',n:'Contas e serviços',c:'#00897b',k:['luz','energia','light','enel','agua','cedae','aguas do rio','aguas de juturnaiba','juturnaiba','prolagos','fatura do cartao','fatura cartao','fatura carrefour','fatura nubank','gas','naturgy','internet','telefone','celular','vivo','claro','tim','oi','recarga','conta de','fatura','tarifa','banco','anuidade','cartorio','correios']},
  {id:'ass',n:'Assinaturas',c:'#d4477a',k:['netflix','spotify','amazon prime','prime video','disney','hbo','max','globoplay','youtube premium','deezer','icloud','google one','chatgpt','claude','assinatura','apple music','paramount','crunchyroll','xbox game pass','canva','office 365','microsoft 365']},
  {id:'sau',n:'Saúde',c:'#e04848',k:['farmacia','drogaria','remedio','medicamento','medico','consulta','exame','dentista','plano de saude','academia','smartfit','smart fit','psicologo','terapia','raia','pacheco','drogasil','venancio','hospital','clinica','laboratorio','otica','oculos','vacina','fisioterapia','nutricionista']},
  {id:'edu',n:'Educação',c:'#3f6fd9',k:['faculdade','mensalidade','ucam','candido mendes','curso','livro','livros','apostila','vade mecum','material','xerox','copia','copias','impressao','oab','inscricao','papelaria','caneta','caderno','grafica','encadernacao','udemy','alura','codigo','doutrina','prova','simulado']},
@@ -280,7 +285,7 @@ function hint(){
 ['desc','valor','cat'].forEach(i=>$(i).addEventListener('input',hint));
 
 function resetForm(){
- $('desc').value='';$('valor').value='';$('cat').value='';S.editId=null;
+ $('desc').value='';$('valor').value='';$('cat').value='';$('pend').checked=false;S.editId=null;
  $('ok').textContent='Adicionar gasto';$('cancel').hidden=true;hint();
 }
 $('cancel').onclick=resetForm;
@@ -292,9 +297,11 @@ $('f').addEventListener('submit',e=>{
  const man=$('cat').value,cl=classify(d),cat=man||cl.cat;
  const old=S.editId&&S.exp.find(x=>x.id===S.editId);
  const item={id:S.editId||newId(),desc:d,valor:Math.round(v*100)/100,data:$('data').value||today(),pag:$('pag').value,cat,auto:!man,ts:old?old.ts:Date.now()};
+ if($('pend').checked)item.pend=true;
+ if(old&&old.ex)item.ex=true;
  if(man&&man!==cl.cat)learn(d,man);
  saveExp(item);S.ym=item.data.slice(0,7);
- toast(`${old?'Atualizado':'Adicionado'}: ${CM[cat].n} · ${fmt(item.valor)}`);
+ toast(`${old?'Atualizado':'Adicionado'}: ${CM[cat].n} · ${fmt(item.valor)}${item.pend?' · a pagar':''}`);
  resetForm();render();$('desc').focus();
 });
 
@@ -320,20 +327,94 @@ $('list').addEventListener('change',e=>{
 });
 $('list').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.del){const it=S.exp.find(x=>x.id===b.dataset.del);if(!it)return;lastDel=it;delExp(it.id);toast('Gasto excluído','undo')}
+ if(b.dataset.pd){const it=S.exp.find(x=>x.id===b.dataset.pd);if(!it)return;
+  const nx={...it};if(it.pend)delete nx.pend;else nx.pend=true;saveExp(nx);
+  toast(nx.pend?`Marcado como a pagar: ${fmt(it.valor)}`:`Pago: ${it.desc} · ${fmt(it.valor)}`)}
+ else if(b.dataset.del){const it=S.exp.find(x=>x.id===b.dataset.del);if(!it)return;lastDel=it;delExp(it.id);toast('Gasto excluído','undo')}
  else if(b.dataset.ed){const it=S.exp.find(x=>x.id===b.dataset.ed);if(!it)return;
-  S.editId=it.id;$('desc').value=it.desc;$('valor').value=String(it.valor).replace('.',',');$('data').value=it.data;$('pag').value=it.pag||'Pix';$('cat').value=it.auto?'':it.cat;
+  S.editId=it.id;$('desc').value=it.desc;$('valor').value=String(it.valor).replace('.',',');$('data').value=it.data;$('pag').value=it.pag||'Pix';$('cat').value=it.auto?'':it.cat;$('pend').checked=!!it.pend;
   $('ok').textContent='Salvar alteração';$('cancel').hidden=false;hint();window.scrollTo({top:0,behavior:'smooth'});$('desc').focus()}
  else if(b.id==='ex')loadExample();
 });
 $('rmex').onclick=()=>{const ex=S.exp.filter(x=>x.ex);ex.forEach(x=>delExp(x.id));toast(`${ex.length} exemplos removidos`)};
 
+function toCSV(list){
+ const q=s=>{s=String(s??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const rows=list.slice().sort((a,b)=>a.data.localeCompare(b.data)||(a.ts||0)-(b.ts||0));
+ return ['data;descricao;valor_r$;pagamento;categoria;status',...rows.map(r=>[r.data,q(r.desc),r.valor.toFixed(2).replace('.',','),q(r.pag||''),q(CM[r.cat]?.n||r.cat),r.pend?'a pagar':'pago'].join(';'))].join('\n');
+}
+async function shareFile(data,name,type){
+ try{const file=new File([data],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Backup Meus gastos'});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
 $('csv').onclick=async()=>{
- const rows=monthItems().sort((a,b)=>a.data.localeCompare(b.data));
- const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
- const txt=['Data;Descrição;Categoria;Pagamento;Valor',...rows.map(r=>[r.data,q(r.desc),CM[r.cat]?.n||r.cat,r.pag||'',String(r.valor).replace('.',',')].join(';'))].join('\n');
- try{await navigator.clipboard.writeText(txt);toast('CSV do mês copiado')}catch(e){toast('Não foi possível copiar')}
+ try{await navigator.clipboard.writeText(toCSV(monthItems()));toast('CSV do mês copiado')}catch(e){toast('Não foi possível copiar')}
 };
+$('bkc').onclick=()=>{
+ if(!S.exp.length){toast('Ainda não há gastos para exportar');return}
+ shareFile('\ufeff'+toCSV(S.exp),'gastos-'+today()+'.csv','text/csv');
+};
+
+/* ---------- importação CSV ---------- */
+function splitCSV(text,sep){
+ const out=[];let row=[],f='',inq=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(inq){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else inq=false}else f+=ch}
+  else if(ch==='"')inq=true;
+  else if(ch===sep){row.push(f);f=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);out.push(row);row=[];f=''}
+  else f+=ch}
+ if(f!==''||row.length){row.push(f);out.push(row)}
+ return out.filter(r=>r.some(c=>c.trim()!==''));
+}
+function parseDate(s){
+ s=String(s||'').trim();let m;
+ if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+ if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(m[2])}-${pad(m[1])}`}
+ return null;
+}
+const PAGS=['Pix','Crédito','Débito','Dinheiro','Boleto'];
+function matchPag(s){const n=norm(s);if(!n)return 'Pix';
+ const p=PAGS.find(x=>norm(x)===n||n.startsWith(norm(x)));if(p)return p;
+ if(/cartao|credito/.test(n))return 'Crédito';if(/debito/.test(n))return 'Débito';if(/especie|cash/.test(n))return 'Dinheiro';
+ return String(s).trim()}
+function matchCat(s,desc){const n=norm(s);
+ if(n){const c=CATS.find(x=>norm(x.n)===n||x.id===n)||CATS.find(x=>norm(x.n).startsWith(n)||n.startsWith(norm(x.n)));if(c)return {cat:c.id,auto:false}}
+ return {cat:classify(desc).cat,auto:true}}
+const hashId=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return 'imp'+h.toString(36)};
+function importCSV(text){
+ text=text.replace(/^\ufeff/,'');
+ const first=text.split(/\r?\n/)[0]||'';
+ const cnt=c=>first.split(c).length;
+ const sep=[';','\t',','].reduce((a,b)=>cnt(b)>cnt(a)?b:a);
+ const rows=splitCSV(text,sep);
+ if(rows.length<2)throw 0;
+ const H=rows[0].map(h=>norm(h).replace(/ /g,''));
+ const col=(...names)=>H.findIndex(h=>names.some(n=>h===n||h.startsWith(n)));
+ const ci={data:col('data','date','dia'),desc:col('descricao','desc','gasto','item','historico'),valor:col('valor','value','preco','total'),pag:col('pagamento','forma','pag','meio'),cat:col('categoria','cat'),st:col('status','situacao','pago')};
+ if(ci.data<0||ci.valor<0)throw 0;
+ const seen=new Set(S.exp.map(x=>x.data+'|'+norm(x.desc)+'|'+x.valor.toFixed(2)));
+ let n=0,skip=0,bad=0,last='';
+ for(const r of rows.slice(1)){
+  const data=parseDate(r[ci.data]),v=Math.round(Math.abs(toNum(r[ci.valor]))*100)/100;
+  let desc=ci.desc>=0?String(r[ci.desc]||'').trim():'';
+  if(!data||!(v>0)){bad++;continue}
+  let pend=false;const st=ci.st>=0?norm(r[ci.st]):'';
+  if(/a pagar|pendente|aberto|nao pago|^nao$/.test(st))pend=true;
+  const tm=desc.match(/\s*\((a pagar|pago|pendente|paga)\)\s*/i);
+  if(tm){if(/a pagar|pendente/i.test(tm[1])&&!st)pend=true;desc=desc.replace(tm[0],' ').trim()}
+  if(!desc)desc='Gasto importado';
+  const key=data+'|'+norm(desc)+'|'+v.toFixed(2);
+  if(seen.has(key)){skip++;continue}seen.add(key);
+  const {cat,auto}=matchCat(ci.cat>=0?r[ci.cat]:'',desc);
+  const it={id:hashId(key),desc,valor:v,data,pag:ci.pag>=0?matchPag(r[ci.pag]):'Pix',cat,auto,ts:Date.now()+n};
+  if(pend)it.pend=true;
+  S.exp.push(it);n++;if(!last||data>last)last=data;
+  if(S.mode==='nuvem')db.doc(`data/users/${uid}/${it.id}`).set(it).catch(()=>{});
+ }
+ persistLocal();
+ return {n,skip,bad,last};
+}
 
 function loadExample(){
  const ym=S.ym,pm=shift(ym,-1);
@@ -371,7 +452,9 @@ function render(){
  $('kpis').innerHTML=[
   ['Vs. mês anterior',ch===null?'—':(ch>0?'+':'')+Math.round(ch)+'%',prevTot?`${fmt(prevTot)} em ${mName(shift(ym,-1),{month:'long'})}`:'sem dados do mês anterior',ch>0?'up':ch<0?'down':''],
   ['Média por dia',fmt(tot/dd),isCur?`em ${dd} dias até hoje`:`em ${dim} dias`,''],
-  ['Lançamentos',String(items.length),cats.length+' categorias',''],
+  ...(()=>{const pd=items.filter(e=>e.pend),allPd=S.exp.filter(e=>e.pend&&e.data.slice(0,7)<ym).length;
+   return pd.length?[['A pagar',fmt(sum(pd)),`${pd.length} conta${pd.length>1?'s':''} pendente${pd.length>1?'s':''} · ${items.length} lançamentos`,'up']]
+   :[['Lançamentos',String(items.length),cats.length+' categorias'+(allPd?` · ${allPd} a pagar em meses anteriores`:''),'']]})(),
   ['Maior gasto',big?fmt(big.valor):'—',big?big.desc:'',''],
  ].map(([a,b,c,k])=>`<div><small>${a}</small><strong class="${k}">${esc(b)}</strong><em>${esc(c)}</em></div>`).join('');
 
@@ -415,7 +498,7 @@ function renderList(){
  const opts=id=>CATS.map(c=>`<option value="${c.id}"${c.id===id?' selected':''}>${esc(c.n)}</option>`).join('');
  $('list').innerHTML=`<table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Pagamento</th><th class="v">Valor</th><th></th></tr></thead><tbody>${rows.map(e=>{
   const c=CM[e.cat]||CM.outros;const [yy,mm,d]=e.data.split('-');
-  return `<tr><td>${d}/${mm}</td><td>${esc(e.desc)}${e.ex?'<span class="tag">exemplo</span>':''}${e.auto?'':'<span class="tag">manual</span>'}</td><td><span class="dot" style="background:${c.c};margin-right:6px;vertical-align:middle"></span><select data-id="${esc(e.id)}" aria-label="Categoria">${opts(c.id)}</select></td><td>${esc(e.pag||'')}</td><td class="v">${fmt(e.valor)}</td><td><button class="ic" data-ed="${esc(e.id)}" aria-label="Editar">Editar</button><button class="ic" data-del="${esc(e.id)}" aria-label="Excluir">Excluir</button></td></tr>`}).join('')}</tbody></table>`;
+  return `<tr><td>${d}/${mm}</td><td>${esc(e.desc)}${e.ex?'<span class="tag">exemplo</span>':''}${e.auto?'':'<span class="tag">manual</span>'}${e.pend?`<button class="pend" data-pd="${esc(e.id)}" aria-label="A pagar — toque para marcar como pago">A pagar · marcar pago</button>`:''}</td><td><span class="dot" style="background:${c.c};margin-right:6px;vertical-align:middle"></span><select data-id="${esc(e.id)}" aria-label="Categoria">${opts(c.id)}</select></td><td>${esc(e.pag||'')}</td><td class="v">${fmt(e.valor)}</td><td><button class="ic" data-ed="${esc(e.id)}" aria-label="Editar">Editar</button><button class="ic" data-del="${esc(e.id)}" aria-label="Excluir">Excluir</button></td></tr>`}).join('')}</tbody></table>`;
 }
 
 /* ---------- inicialização ---------- */
@@ -455,15 +538,22 @@ $('migb').onclick=async()=>{
 };
 
 boot({});
-$('bkx').onclick=async()=>{
+$('bkx').onclick=()=>{
  const data=JSON.stringify({app:'meus-gastos',v:1,exp:S.exp,rules:S.rules,orc:S.orc},null,1);
- const name='gastos-backup-'+today()+'.json';
- try{const file=new File([data],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Backup Meus gastos'});return}}catch(e){if(e&&e.name==='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+ shareFile(data,'gastos-backup-'+today()+'.json','application/json');
 };
 $('bki').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.exp))throw 0;
+ const text=await f.text();
+ if(!/^\s*[\[{]/.test(text.replace(/^\ufeff/,''))){
+  try{const r=importCSV(text);
+   if(r.last)S.ym=r.last.slice(0,7);
+   render();
+   toast(`${r.n} gasto${r.n===1?'':'s'} importado${r.n===1?'':'s'}`+(r.skip?` · ${r.skip} já existia${r.skip===1?'':'m'}`:'')+(r.bad?` · ${r.bad} linha${r.bad===1?'':'s'} ignorada${r.bad===1?'':'s'}`:''));
+  }catch(err){toast('Não reconheci esse CSV — ele precisa ter colunas de data e valor')}
+  return;
+ }
+ try{const d=JSON.parse(text);if(!d||!Array.isArray(d.exp))throw 0;
   const ids=new Set(S.exp.map(x=>x.id));let n=0;
   d.exp.forEach(x=>{if(x&&x.id&&typeof x.valor==='number'&&!ids.has(x.id)){S.exp.push(x);n++}});
   Object.assign(S.rules,d.rules||{});if(!S.orc&&d.orc)S.orc=+d.orc||0;
