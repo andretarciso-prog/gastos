@@ -189,7 +189,7 @@ footer{padding:26px 0 calc(40px + env(safe-area-inset-bottom));font-size:14px;co
   <div id="list"></div>
  </div>
 </section>
-<footer><div class="w"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="ghost" id="bkx">Exportar backup</button><button class="ghost" id="bkc">Exportar CSV (tudo)</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;cursor:pointer">Importar backup ou CSV<input id="bki" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden></label></div>Seus dados ficam guardados só neste iPhone. Faça um backup de vez em quando. O importador aceita o backup .json do app e planilhas CSV (separadas por ; ou ,) com colunas como data, descrição, valor, pagamento, categoria e status — gastos repetidos não são duplicados. A classificação usa palavras-chave (Uber, iFood, farmácia, faculdade…) e aprende: quando você troca a categoria de um gasto, as palavras dele passam a indicar a nova categoria.</div></footer>
+<footer><div class="w"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="ghost" id="bkx">Exportar backup</button><button class="ghost" id="bkc">Exportar CSV (tudo)</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;cursor:pointer">Importar backup ou CSV<input id="bki" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden></label></div>Seus dados ficam guardados só neste iPhone. Faça um backup de vez em quando. O app se atualiza sozinho quando há uma versão nova. O importador aceita o backup .json do app e planilhas CSV (separadas por ; ou ,) com colunas como data, descrição, valor, pagamento, categoria e status — gastos repetidos não são duplicados. A classificação usa palavras-chave (Uber, iFood, farmácia, faculdade…) e aprende: quando você troca a categoria de um gasto, as palavras dele passam a indicar a nova categoria.</div></footer>
 <div id="toast" role="status"><span id="tt"></span><button id="tu" hidden>Desfazer</button></div>
 
 <script>
@@ -506,6 +506,7 @@ function boot(saved){
  S.exp=LS.get('gastos.v1',[]);S.rules=LS.get('gastos.regras',{});S.orc=+LS.get('gastos.orc',0)||0;
  if(saved&&saved.f){const f=saved.f;['desc','valor','data','pag','cat'].forEach(k=>{if(f[k]!=null)$(k).value=f[k]});
   if(saved.ym)S.ym=saved.ym;if(saved.filter)S.filter=saved.filter;if(saved.q){S.q=saved.q;$('q').value=saved.q}
+  if(saved.pend)$('pend').checked=true;
   if(saved.editId){S.editId=saved.editId;$('ok').textContent='Salvar alteração';$('cancel').hidden=false}hint()}
  setStatus('Salvo neste iPhone');render();
 }
@@ -537,7 +538,8 @@ $('migb').onclick=async()=>{
  toast(`${items.length} gastos enviados para sua conta`);render();
 };
 
-boot({});
+let saved0={};try{saved0=JSON.parse(sessionStorage.getItem('gastos.reload')||'{}');sessionStorage.removeItem('gastos.reload')}catch(e){}
+boot(saved0);
 $('bkx').onclick=()=>{
  const data=JSON.stringify({app:'meus-gastos',v:1,exp:S.exp,rules:S.rules,orc:S.orc},null,1);
  shareFile(data,'gastos-backup-'+today()+'.json','application/json');
@@ -560,7 +562,32 @@ $('bki').onchange=async e=>{
   persistLocal();render();toast(n+' gastos importados');
  }catch(err){toast('Arquivo de backup inválido')}
 };
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* ---------- atualização automática ---------- */
+const APP_V='2026-12-17-2';
+let reloading=false,lastCheck=0;
+function reloadNow(){
+ if(reloading)return;reloading=true;
+ try{sessionStorage.setItem('gastos.reload',JSON.stringify({f:{desc:$('desc').value,valor:$('valor').value,data:$('data').value,pag:$('pag').value,cat:$('cat').value},pend:$('pend').checked,ym:S.ym,filter:S.filter,q:S.q,editId:S.editId}))}catch(e){}
+ location.reload();
+}
+async function checkUpdate(){
+ if(reloading||!navigator.onLine||Date.now()-lastCheck<15000)return;lastCheck=Date.now();
+ try{
+  const r=await fetch('index.html?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const t=await r.text();const m=t.match(/const APP_V='([^']+)'/);
+  if(m&&m[1]!==APP_V){
+   if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){const g=await navigator.serviceWorker.getRegistration();if(g)await g.update().catch(()=>{})}
+   const busy=document.activeElement&&['desc','valor','orc','q'].includes(document.activeElement.id);
+   if(busy){toast('Nova versão disponível — atualiza quando você sair do campo');document.activeElement.addEventListener('blur',()=>setTimeout(reloadNow,300),{once:true})}
+   else{toast('Atualizando o app…');setTimeout(reloadNow,600)}
+  }
+ }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+addEventListener('focus',checkUpdate);addEventListener('online',checkUpdate);
+setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},5*60*1000);
+setTimeout(checkUpdate,2000);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 }
 </script>
 </body>
